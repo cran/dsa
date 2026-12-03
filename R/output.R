@@ -231,24 +231,24 @@ output <- function(daily_object, path=getwd(), short=FALSE, SI=TRUE, SI365.seed=
 
   if (!short) {
     if (progress_bar) {utils::setTxtProgressBar(pb, 12/21, label="Create STL Output plots")}
-if(!is.null(daily_object$stl[[1]]) && length(daily_object$stl[[1]]$time.series) > 0){
+if(!is.null(daily_object$stl[[1]]) && length(.stl_part(daily_object$stl[[1]], "seasonal")) > 0){
   grDevices::png(paste(path, "/", "Graphics/", name, "/Graphics/", name, "_stl_1.png", sep=""), width=840, height=480)
-  graphics::plot(daily_object$stl[[1]])
+  .plot_stl(daily_object$stl[[1]])
   grDevices::dev.off()}
-    if(!is.null(daily_object$stl[[2]]) && length(daily_object$stl[[2]]$time.series) > 0){
+    if(!is.null(daily_object$stl[[2]]) && length(.stl_part(daily_object$stl[[2]], "seasonal")) > 0){
       grDevices::png(paste(path, "/", "Graphics/", name, "/Graphics/", name, "_stl_2.png", sep=""), width=840, height=480)
-      graphics::plot(daily_object$stl[[2]])
+      .plot_stl(daily_object$stl[[2]])
       grDevices::dev.off()}
-     if(!is.null(daily_object$stl[[3]]) && length(daily_object$stl[[3]]$time.series) > 0){
+     if(!is.null(daily_object$stl[[3]]) && length(.stl_part(daily_object$stl[[3]], "seasonal")) > 0){
   grDevices::png(paste(path, "/", "Graphics/", name, "/Graphics/", name, "_stl_3.png", sep=""), width=840, height=480)
-  graphics::plot(daily_object$stl[[3]])
+  .plot_stl(daily_object$stl[[3]])
   grDevices::dev.off()}
 
 
   if(!is.null(daily_object$stl[[2]])) {
   R2HTML::HTMLhr()
   R2HTML::HTML("<h3>Step 1, Seasonal adjustment of weekly cycle, STL</h3>")
-  R2HTML::HTML(paste("<p style='font-size:14px'>Results from STL for the adjustment of intra-weekly seasonality with <font color='blue'>s.window: ", as.integer(daily_object$stl[[1]]$win[1]), "and", ifelse(daily_object$info[1]=="Log", "log transformation", "no transformation"), "</font></p>"))
+  R2HTML::HTML(paste("<p style='font-size:14px'>Results from STL for the adjustment of intra-weekly seasonality with <font color='blue'>s.window: ", .s_window_used(daily_object$stl[[1]]), "and", .stl_model_label(daily_object$stl[[1]], daily_object$info), "</font></p>"))
 
   R2HTML::HTMLInsertGraph(paste(path, "/", "Graphics/", name, "/Graphics/", name, "_stl_1.png", sep=""), Align="left", WidthHTML=700)
     }
@@ -332,18 +332,18 @@ if(!is.null(daily_object$stl[[1]]) && length(daily_object$stl[[1]]$time.series) 
 
     if(!is.null(daily_object$stl[[2]])) {
       R2HTML::HTML("<h3>Step 3, Seasonal adjustment of monthly cycle, STL</h3>")
-      R2HTML::HTML(paste("<p style='font-size:14px'>Results from STL for the adjustment of intra-monthly seasonality with <font color='blue'>s.window: ", as.integer(daily_object$stl[[2]]$win[1]), "and", ifelse(daily_object$info[1]=="Log", "log transformation", "no transformation"), "</font></p>"))
+      R2HTML::HTML(paste("<p style='font-size:14px'>Results from STL for the adjustment of intra-monthly seasonality with <font color='blue'>s.window: ", .s_window_used(daily_object$stl[[2]]), "and", .stl_model_label(daily_object$stl[[2]], daily_object$info), "</font></p>"))
       R2HTML::HTMLInsertGraph(paste(path, "/", "Graphics/", name, "/Graphics/", name, "_stl_2.png", sep=""), Align="left", WidthHTML=700)}
     R2HTML::HTML("<h3>Step 4, Seasonal adjustment of annual cycle, STL</h3>")
-    R2HTML::HTML(paste("<p style='font-size:14px'>Results from STL for the adjustment of intra-monthly seasonality with <font color='blue'>s.window: ", as.integer(daily_object$stl[[3]]$win[1]), "and", ifelse(daily_object$info[1]=="Log", "log transformation", "no transformation"), "</font></p>"))
+    R2HTML::HTML(paste("<p style='font-size:14px'>Results from STL for the adjustment of intra-monthly seasonality with <font color='blue'>s.window: ", .s_window_used(daily_object$stl[[3]]), "and", .stl_model_label(daily_object$stl[[3]], daily_object$info), "</font></p>"))
     R2HTML::HTMLInsertGraph(paste(path, "/", "Graphics/", name, "/Graphics/", name, "_stl_3.png", sep=""), Align="left", WidthHTML=700)
 
 
 
-if (!is.null(daily_object$stl[[1]]) && length(daily_object$stl[[1]]$time.series) > 0 & SI) {
+if (!is.null(daily_object$stl[[1]]) && length(.stl_part(daily_object$stl[[1]], "seasonal")) > 0 & SI) {
       if (progress_bar) {utils::setTxtProgressBar(pb, 16/21, label="Weekly SI")}
-      sf <- .day_split(daily_object$stl[[1]]$time.series[,1], use="ets")
-      sf8 <- .day_split(daily_object$stl[[1]]$time.series[,1]+daily_object$stl[[1]]$time.series[,3], use="ets")
+      sf <- .day_split(.stl_part(daily_object$stl[[1]], "seasonal"), use="ets")
+      sf8 <- .day_split(.stl_part(daily_object$stl[[1]], "seasonal")+.stl_part(daily_object$stl[[1]], "remainder"), use="ets")
 
 
       day_time <- as.Date(xts::first(zoo::index(daily_object[[1]][,1])))+7*0:(length(sf$day1)-1);
@@ -422,7 +422,7 @@ if (!is.null(daily_object$stl[[1]]) && length(daily_object$stl[[1]]$time.series)
       grDevices::dev.off()
 
       R2HTML::HTML("<h3>SI graphs weekly</h3>")
-      R2HTML::HTML(paste("<p style='font-size:14px'>Intra-weekly seasonal factor with <font color='blue'>s.window: ", as.integer(daily_object$stl[[1]]$win[1]), "and", ifelse(daily_object$info[1]=="Log", "log transformation", "no transformation"), ".", "</font></p>", sep=" "))
+      R2HTML::HTML(paste("<p style='font-size:14px'>Intra-weekly seasonal factor with <font color='blue'>s.window: ", .s_window_used(daily_object$stl[[1]]), "and", .stl_model_label(daily_object$stl[[1]], daily_object$info), ".", "</font></p>", sep=" "))
       R2HTML::HTMLInsertGraph(paste(path, "/", "Graphics/", name, "/Graphics/", "weekly_SI.png", sep=""), Align="left", WidthHTML=800)
 
 
@@ -430,9 +430,9 @@ if (!is.null(daily_object$stl[[1]]) && length(daily_object$stl[[1]]$time.series)
     }
 
 
-    if (!is.null(daily_object$stl[[2]]) && length(daily_object$stl[[2]]$time.series) > 0 & SI) {
+    if (!is.null(daily_object$stl[[2]]) && length(.stl_part(daily_object$stl[[2]], "seasonal")) > 0 & SI) {
       if (progress_bar) {utils::setTxtProgressBar(pb, 17/21, label="Monthly SI")}
-      ss <- daily_object$stl[[2]]$time.series[,1]
+      ss <- .stl_part(daily_object$stl[[2]], "seasonal")
       timer <- unique(round(zoo::index(ss)-floor(zoo::index(ss)), 3))
       timer <- base::sort(timer)
 
@@ -441,7 +441,7 @@ if (!is.null(daily_object$stl[[1]]) && length(daily_object$stl[[1]]$time.series)
         monthly[[j]] <- xts::xts(ss[(round(zoo::index(ss)-floor(zoo::index(ss)),3))==timer[j]], order.by=as.Date.numeric(1:length(ss[(round(zoo::index(ss)-floor(zoo::index(ss)),3))==timer[j]]), origin="1970-01-01") )
       }
 
-      tt <- daily_object$stl[[2]]$time.series[,1] + daily_object$stl[[2]]$time.series[,3]
+      tt <- .stl_part(daily_object$stl[[2]], "seasonal") + .stl_part(daily_object$stl[[2]], "remainder")
       timer <- unique(round(zoo::index(tt)-floor(zoo::index(tt)), 3))
       timer <- base::sort(timer)
 
@@ -504,14 +504,14 @@ if (!is.null(daily_object$stl[[1]]) && length(daily_object$stl[[1]]$time.series)
 
 
       R2HTML::HTML("<h3>SI graphs monthly</h3>")
-      R2HTML::HTML(paste("<p style='font-size:14px'>Intra-monthly seasonal factor with <font color='blue'>s.window: ", as.integer(daily_object$stl[[2]]$win[1]), "and", ifelse(daily_object$info[1]=="Log", "log transformation", "no transformation"),".", "</font></p>", sep=" "))
+      R2HTML::HTML(paste("<p style='font-size:14px'>Intra-monthly seasonal factor with <font color='blue'>s.window: ", .s_window_used(daily_object$stl[[2]]), "and", .stl_model_label(daily_object$stl[[2]], daily_object$info),".", "</font></p>", sep=" "))
       R2HTML::HTMLInsertGraph(paste(path, "/", "Graphics/", name, "/Graphics/", "monthly_SI.png", sep=""), Align="left", WidthHTML=800)
 
     }
 
-    if (!is.null(daily_object$stl[[3]]) && length(daily_object$stl[[3]]$time.series) > 0 & SI) {
+    if (!is.null(daily_object$stl[[3]]) && length(.stl_part(daily_object$stl[[3]], "seasonal")) > 0 & SI) {
       if (progress_bar) {utils::setTxtProgressBar(pb, 18/21, label="Annual SI")}
-      ss <- daily_object$stl[[3]]$time.series[,1]
+      ss <- .stl_part(daily_object$stl[[3]], "seasonal")
       timer <- unique(round(zoo::index(ss)-floor(zoo::index(ss)), 3))
 
       timer <- base::sort(timer)
@@ -521,7 +521,7 @@ if (!is.null(daily_object$stl[[1]]) && length(daily_object$stl[[1]]$time.series)
         annual[[j]] <- xts::xts(ss[(round(zoo::index(ss)-floor(zoo::index(ss)),3))==timer[j]], order.by=as.Date.numeric(1:length(ss[(round(zoo::index(ss)-floor(zoo::index(ss)),3))==timer[j]]), origin="1970-01-01") )
       }
 
-      tt <- daily_object$stl[[3]]$time.series[,1] + daily_object$stl[[3]]$time.series[,3]
+      tt <- .stl_part(daily_object$stl[[3]], "seasonal") + .stl_part(daily_object$stl[[3]], "remainder")
       timer <- unique(round(zoo::index(tt)-floor(zoo::index(tt)), 3))
       timer <- base::sort(timer)
 
@@ -597,7 +597,7 @@ if (!is.null(daily_object$stl[[1]]) && length(daily_object$stl[[1]]$time.series)
 
 
       R2HTML::HTML("<h3>SI graphs annual</h3>")
-      R2HTML::HTML(paste("<p style='font-size:14px'>Intra-annual seasonal factor with <font color='blue'>s.window: ", as.integer(daily_object$stl[[3]]$win[1]), "and", ifelse(daily_object$info[1]=="Log", "log transformation", "no transformation"),".", "</font></p>", sep=" "))
+      R2HTML::HTML(paste("<p style='font-size:14px'>Intra-annual seasonal factor with <font color='blue'>s.window: ", .s_window_used(daily_object$stl[[3]]), "and", .stl_model_label(daily_object$stl[[3]], daily_object$info),".", "</font></p>", sep=" "))
 
       R2HTML::HTMLInsertGraph(paste(path, "/", "Graphics/", name, "/Graphics/", "annual_SI.png", sep=""), Align="left", WidthHTML=800)
 
@@ -635,19 +635,19 @@ if (!is.null(daily_object$stl[[1]]) && length(daily_object$stl[[1]]$time.series)
     if (is.null(daily_object$stl[[1]])) {
       irr7 <- daily_object$output$original[paste0("/",endpoint)] - daily_object$output$trend[paste0("/",endpoint)]
     } else {
-      irr7 <- daily_object$stl[[1]]$time.series[,3]
+      irr7 <- .stl_part(daily_object$stl[[1]], "remainder")
     }
 
     if (is.null(daily_object$stl[[2]])) {
       irr31 <- daily_object$output$original[paste0("/",endpoint)] - daily_object$output$trend[paste0("/",endpoint)]
     } else {
-      irr31 <- daily_object$stl[[2]]$time.series[,3]
+      irr31 <- .stl_part(daily_object$stl[[2]], "remainder")
     }
 
     if (is.null(daily_object$stl[[3]])) {
       irr365 <- xts2ts(daily_object$output$original[paste0("/",endpoint)] - daily_object$output$trend[paste0("/",endpoint)], 365)
     } else {
-      irr365 <- daily_object$stl[[3]]$time.series[,3]
+      irr365 <- .stl_part(daily_object$stl[[3]], "remainder")
     }
 
     orig12 <- .to_month(daily_object$output$original[paste0("/",endpoint)])

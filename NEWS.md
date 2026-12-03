@@ -1,3 +1,25 @@
+dsa v2.0.0 (Release date: 2026-12-02)
+==============
+Breaking changes:
+	- dsa() now uses stlpro::stl() instead of stats::stl() for all three STL steps. For integer periods and additive models, both give the same decomposition up to small numerical differences in the robustness iterations.
+	- Multiplicative models: The argument `Log` is replaced by `multiplicative`. With multiplicative = TRUE, the three STL steps use the multiplicative decomposition of stlpro::stl() instead of an additive decomposition of the logged series. The RegARIMA model is still fitted to the logs.
+	- The `stl` element of the object returned by dsa() contains stlpro objects (components `seasonal`, `trend`, `remainder`, `sa`, `weights`, `call`) on the scale of the input series instead of stats::stl objects (`time.series`, `win`, ...). output() handles both.
+	- The calendar component is now centred over the complete years of the observation period, without the forecast.
+	- Missing values are no longer imputed by last observation carried forward. They are imputed from the day-of-the-week pattern estimated by stlpro::stl() plus a linearly interpolated trend.
+	- Outlier detection now also works if no holiday regressors are used. Before, it failed silently in that case, so results without regressors change.
+
+Major changes:
+	- dsa(): The remaining arguments with dots or capitals are renamed: span_start, multiplicative (was Log), include_constant, s_window1-3, t_window1-3. The old names still work, but give a deprecation warning.
+	- dsa(): s_window1, s_window2 and s_window3 can be set to "cv" to choose the seasonal window by cross-validation (via stlpro).
+	- dsa(): Rewritten documentation, code follows the tidyverse style guide.
+
+Bug fixes:
+	- dsa(): Log=TRUE together with s.window1=NULL returned a wrong original series, because the series was log-transformed twice.
+	- dsa(): s.window3=NULL resulted in an error.
+	- dsa(): With model_span, outlier effects were placed at the beginning of the series instead of within the model span.
+	- dsa(): Holiday and regressor coefficients are now identified by name instead of by grep("hol") and position.
+	- dsa(): A failing outlier detection now gives a warning instead of failing silently.
+
 dsa v1.00 (Release date: 2021-06-30)
 ==============
 Breaking changes:

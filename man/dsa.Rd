@@ -2,24 +2,24 @@
 % Please edit documentation in R/dsa.R
 \name{dsa}
 \alias{dsa}
-\title{Seasonally Adjust Daily Time Series}
+\title{Seasonally adjust daily time series}
 \usage{
 dsa(
   series,
-  span.start = NULL,
+  span_start = NULL,
   model = NULL,
-  Log = FALSE,
+  multiplicative = FALSE,
   automodel = "reduced",
   ic = "bic",
-  include.constant = FALSE,
+  include_constant = FALSE,
   fourier_number = 24,
   max_fourier = 30,
-  s.window1 = 53,
-  s.window2 = 53,
-  s.window3 = 13,
-  t.window1 = NULL,
-  t.window2 = NULL,
-  t.window3 = NULL,
+  s_window1 = "cv",
+  s_window2 = "cv",
+  s_window3 = "cv",
+  t_window1 = NULL,
+  t_window2 = NULL,
+  t_window3 = NULL,
   cval = 7,
   robust1 = TRUE,
   robust2 = TRUE,
@@ -40,123 +40,313 @@ dsa(
   reiterate3 = NULL,
   scaler = 1e+07,
   mean_correction = TRUE,
-  progress_bar = TRUE
+  progress_bar = TRUE,
+  ...
 )
 }
 \arguments{
-\item{series}{Input time series in xts format}
+\item{series}{An \code{xts} object with daily observations.}
 
-\item{span.start}{Define when seasonal adjustment should begin}
+\item{span_start}{First date of the period to be adjusted, e.g.
+\code{"2019-01-01"}. Earlier observations are not used. \code{NULL} (default)
+uses the whole series.}
 
-\item{model}{ARIMA order of non-seasonal part}
+\item{model}{ARIMA order \code{c(p, d, q)} of the non-seasonal part of the
+RegARIMA model. If \code{NULL} (default), the order is chosen by
+\code{\link[forecast:auto.arima]{forecast::auto.arima()}}, see \code{automodel} and \code{ic}.}
 
-\item{Log}{Boolean. Should multiplicate or additive model be used}
+\item{multiplicative}{Logical. If \code{TRUE}, the series is decomposed
+multiplicatively: STL uses its multiplicative option and the RegARIMA
+model is fitted to the logarithm of the series. If \code{FALSE} (default),
+the decomposition is additive. See section \emph{Additive and multiplicative
+models}.}
 
-\item{automodel}{Set of models to be considered for automatic model detection. Either "full" or "reduced" set of fourier regressors included}
+\item{automodel}{Regressors used for the automatic choice of the ARIMA
+order if \code{model = NULL}. \code{"reduced"} (default) uses 14 of the 48
+trigonometric terms and allows at most 3 autoregressive and 3 moving
+average terms. \code{"full"} uses all 48 terms.}
 
-\item{ic}{Information criterion that is used for automodelling. One of "bic", "aic" or "aicc"}
+\item{ic}{Information criterion for the automatic choice of the ARIMA
+order: \code{"bic"} (default), \code{"aic"} or \code{"aicc"}. The number of
+trigonometric terms is always chosen by AICc.}
 
-\item{include.constant}{Should drift be allowed for model that includes differencing}
+\item{include_constant}{Logical. Should the RegARIMA model contain a
+constant, or a drift if the model is differenced? Default \code{FALSE}.}
 
-\item{fourier_number}{Number of trigometric regressors to model annual and monthly seasonality}
+\item{fourier_number}{Number of sine-cosine pairs in the RegARIMA model
+that capture the annual and monthly cycles. If \code{NULL}, the number is
+chosen between 1 and \code{max_fourier} by AICc. Default \code{24}.}
 
-\item{max_fourier}{Maximum number of trigonometric regressors allowed if the number is selected automatically, i.e. fourier_number=NULL}
+\item{max_fourier}{Largest number of sine-cosine pairs considered if
+\code{fourier_number = NULL}. Default \code{30}.}
 
-\item{s.window1}{STL parameter s.window for the day of the week effect}
+\item{s_window1, s_window2, s_window3}{Seasonal window of STL for the
+day-of-the-week, day-of-the-month and day-of-the-year effect: an odd
+number of cycles (weeks, months or years) over which the seasonal
+pattern is smoothed, \code{"cv"} for selection by cross-validation, or \code{NULL}
+to skip the step. Larger values give more stable seasonal patterns.
+Defaults \code{53}, \code{53} and \code{13}.}
 
-\item{s.window2}{STL parameter s.window for the day of the month effect}
+\item{t_window1, t_window2, t_window3}{Trend window of STL for the three
+steps, in days. If \code{NULL} (default), the STL default
+\code{nextodd(ceiling(1.5 * period / (1 - 1.5 / s_window)))} is used.}
 
-\item{s.window3}{STL parameter s.window for the day of the year effect}
+\item{cval}{Critical t-value for the outlier detection. If the detection
+fails, it is retried once with \code{cval + 2}. Default \code{7}.}
 
-\item{t.window1}{STL parameter t.window for the day of the week effect}
+\item{robust1, robust2, robust3}{Logical. Should robust STL (1 inner and 15
+outer iterations) instead of non-robust STL (2 inner iterations) be used
+in the respective step? Default \code{TRUE}. In step 4, \code{inner3} and \code{outer3}
+take precedence.}
 
-\item{t.window2}{STL parameter t.window for the day of the month effect}
+\item{regressor}{User-defined regressors for the RegARIMA model, such as
+holiday dummies: a vector, matrix or \code{ts} with one row per day of the
+series without 29 February, e.g. created with \code{\link[=multi_xts2ts]{multi_xts2ts()}}.
+Requires \code{forecast_regressor}.}
 
-\item{t.window3}{STL parameter t.window for the day of the year effect}
+\item{forecast_regressor}{Values of \code{regressor} for the forecast horizon:
+\code{h} rows and the same columns as \code{regressor}.}
 
-\item{cval}{Critical value for outlier adjustment}
+\item{reg_create}{Names of holidays for which regressors are created
+automatically, as named by the timeDate package, e.g.
+\code{c("Easter", "Ascension")}. \code{NULL} (default) creates none.}
 
-\item{robust1}{Boolean. Should robust STL be used for the day of the week effect}
+\item{reg_dummy}{How the \code{reg_create} holidays are modelled. If \code{NULL}
+(default), one regressor per holiday with triangular weights over the
+surrounding days is used. If \code{c(from, to)}, e.g. \code{c(-3, 4)}, one dummy
+is used for each day from \code{from} days before to \code{to} days after the
+holiday.}
 
-\item{robust2}{Boolean. Should robust STL be used for the day of the month effect}
+\item{outlier}{Logical. Should outliers be detected and adjusted for?
+Default \code{TRUE}.}
 
-\item{robust3}{Boolean. Should robust STL be used for the day of the year effect}
+\item{outlier_types}{Types of outliers to detect: any of \code{"AO"}
+(additive outlier), \code{"LS"} (level shift), \code{"TC"} (temporary change) and
+\code{"IO"} (innovational outlier). Default \code{c("AO", "LS", "TC")}.}
 
-\item{regressor}{Pre-specified regressors}
+\item{delta}{Decay rate of temporary changes, between 0 and 1. Default
+\code{0.7}.}
 
-\item{forecast_regressor}{Pre-specified regressors to be used for forecasting}
+\item{model_span}{Number of years at the end of the series used to
+estimate the RegARIMA model. \code{NULL} (default) uses the whole series.}
 
-\item{reg_create}{Names of Holidays for which regressors will be created}
+\item{feb29}{How 29 February is treated in the result: \code{"sfac"} (default)
+interpolates the seasonal and calendar components, \code{"sa"} interpolates
+the seasonally adjusted series.}
 
-\item{reg_dummy}{If specified dummy variables of specified length are created and used as regressors}
+\item{trend_month}{Length of the trend filter in months. The trend is a
+LOESS fit of the adjusted series over about \code{trend_month * 365 / 12}
+days. Default \code{3}.}
 
-\item{outlier}{Should an outlier adjustment be conducted?}
+\item{outer3, inner3}{Number of outer (robustness) and inner iterations of
+STL in step 4. If \code{NULL} (default), they follow from \code{robust3}.}
 
-\item{outlier_types}{The following are possible: "LS", "TC", "AO", "IO"}
+\item{h}{Forecast horizon in days. The result contains forecasts of all
+series for \code{h} days after the end of \code{series}. Default \code{365}.}
 
-\item{delta}{The decay rate for TC outliers}
+\item{reiterate3}{Number of additional STL runs in step 4. Each run is
+applied to the series adjusted for the day-of-the-year effect found so
+far, and the seasonal components are combined (added, or multiplied if
+\code{multiplicative = TRUE}). Useful if a single run
+leaves residual annual seasonality. \code{NULL} (default) means a single run.}
 
-\item{model_span}{Last x years used for regARIMA modelling}
+\item{scaler}{Divisor for series with absolute values above 1e5 if
+\code{multiplicative = FALSE}. Default \code{1e7}.}
 
-\item{feb29}{How should February 29th be derived: interpolation of adjusted series ("sa") or combined factor ("sfac")}
+\item{mean_correction}{Logical. Should the seasonal and calendar
+components be centred? See section \emph{Mean correction}. Default \code{TRUE}.}
 
-\item{trend_month}{Length of support period for trend estimation}
+\item{progress_bar}{Logical. Should a progress bar be shown? Default
+\code{TRUE}.}
 
-\item{outer3}{Number of iterations of outer loop in STL for day of the year effect}
-
-\item{inner3}{Number of iterations of inner loop in STL for day of the year effect}
-
-\item{h}{Forecast horizon in number of days}
-
-\item{reiterate3}{Number of total iterations of STL for the day of the year effect}
-
-\item{scaler}{for additive model, if max(abs(series)) > 1e5, scale series}
-
-\item{mean_correction}{Boolean. Should seasonal factors be standardised so that their mean (over all full cycles) is 0 for additive and 1 for multiplicative models}
-
-\item{progress_bar}{Boolean. Should a progress bar be displayed}
+\item{...}{Only for the renamed arguments, see section
+\emph{Renamed arguments}. Anything else gives an error.}
 }
 \value{
-\code{dsa} returns a \code{daily} object which contains the output of the seasonal adjustment of a daily time series.
-
-{output} {Contains the calendar and seasonally adjusted series, original series, implicit calendar and seasonal component, and Loess based trend as an \code{xts} object}
-
-{fourier_terms} {The number of sine and cosine terms used to model the seasonal pattern in the RegARIMA model}
-
-{reg} {RegARIMA results}
-
-{info} {Basic information on transformation (Log/Level), differencing and forecast horizon}
-
-{stl} {A list of length 3, containing the STL results of the day-of-week, day-of-the-month and day-of-the-year adjustment, respectively}
-
-{outlier} {Result of the outlier adjustment}
-
-{sa_result} {The original series and the intermediate adjustment results after the day-of-week adjustment (s1_adjusted), calendar adjustment (s1k1_adjusted), day-of-the-month adjustment (s1k1s2_adjusted), and the final adjusted series after the day-of-the-year adjustment (seas_adj) as an \code{xts} object}
-
-{sa_result2} {The original series only adjusted for single components as an \code{xts} object. Namely the original series itself (original), the original only adjusted for the day-of-the week (s1_adjusted), calendar (k1_adjusted), day-of-the-month (s2_adjusted), and day-of-the-year (s3_adjusted)}
-
-{sfac_result} {The seasonal and calendar components as an \code{xts} object. Namely, the day-of-the-week (s1_fac), calendar (cal_fac), day-of-the-month (s2_fac), and day-of-the-year component (s3_fac) }
+An object of class \code{daily}: a list with the elements
+\itemize{
+\item \code{output}: \code{xts} with the seasonally and calendar adjusted series
+(\code{seas_adj}), the original series including imputed values and
+forecasts (\code{original}), the combined seasonal and calendar component
+(\code{sc_fac}) and the LOESS trend (\code{trend}).
+\item \code{fourier_terms}: number of sine-cosine pairs in the RegARIMA model.
+\item \code{reg}: the RegARIMA model, see \code{\link[forecast:Arima]{forecast::Arima()}}.
+\item \code{info}: character vector with the transformation used in the RegARIMA
+model (\code{"Log"} if \code{multiplicative = TRUE}, \code{"Level"} otherwise), the
+critical value \code{cval} and the forecast horizon \code{h}.
+\item \code{stl}: list of the three \code{\link[stlpro:stl]{stlpro::stl()}} fits of steps 1, 3 and 4,
+with \code{NULL} for skipped steps. Their components are on the scale of
+\code{series}. With \code{multiplicative = TRUE}, the seasonal and remainder
+components are factors around 1.
+\item \code{outlier}: result of the outlier detection; \code{NULL} if
+\code{outlier = FALSE}, and the error condition if the detection failed.
+\item \code{sa_result}: \code{xts} with the original series (\code{original}) and the series
+after each step: \code{s1_adjusted}, \code{s1k1_adjusted}, \code{s1k1s2_adjusted} and
+\code{seas_adj}.
+\item \code{sa_result2}: \code{xts} with the original series adjusted for one component
+at a time: \code{s1_adjusted}, \code{k1_adjusted}, \code{s2_adjusted} and
+\code{s3_adjusted}.
+\item \code{sfac_result}: \code{xts} with the day-of-the-week (\code{s1_fac}), calendar
+(\code{cal_fac}), day-of-the-month (\code{s2_fac}) and day-of-the-year (\code{s3_fac})
+components.
+}
 }
 \description{
-Seasonally adjust daily time series using the dsa approach
+\code{dsa()} seasonally and calendar adjusts a daily time series with the DSA
+procedure (Ollech, 2021). The series is decomposed into a trend-cycle, a
+day-of-the-week, a calendar (moving holiday), a day-of-the-month and a
+day-of-the-year component, outliers and an irregular component. All STL
+decompositions are computed with \code{\link[stlpro:stl]{stlpro::stl()}}.
 }
 \details{
-This function can be used to seasonally and calendar adjust daily time series and decomposing the series into a seasonally adjusted series, a day-of-the-week, a moving holiday, a day-of-the-month and a day-of-the-year component.
+\subsection{The four steps}{
+\enumerate{
+\item \strong{Day-of-the-week effect.} STL with period 7 is applied to the series
+(\code{s_window1}, \code{t_window1}, \code{robust1}).
+\item \strong{Calendar effects, outliers and forecast.} 29 February is removed
+and a RegARIMA model is fitted to the series adjusted in step 1. The
+model contains trigonometric terms for annual and monthly cycles
+(\code{fourier_number}), holiday regressors (\code{reg_create}, \code{reg_dummy},
+\code{regressor}) and automatically detected outliers (\code{outlier}, \code{cval},
+\code{outlier_types}, \code{delta}). It is used to estimate the calendar effects
+and to extend the series by \code{h} days, which reduces end-point problems
+of the STL filters in steps 3 and 4.
+\item \strong{Day-of-the-month effect.} Every month is filled up to 31 days by
+spline interpolation, and STL with period 31 is applied (\code{s_window2},
+\code{t_window2}, \code{robust2}).
+\item \strong{Day-of-the-year effect.} STL with period 365 is applied to the
+series without 29 February (\code{s_window3}, \code{t_window3}, \code{robust3},
+\code{inner3}, \code{outer3}, \code{reiterate3}).
+}
 
-If mean_correction=TRUE (default), the seasonal and calendar factors are corrected, so that over all full years, the mean of the components is 0 in additive models. They will be close to 1 if a multiplicative decomposition (i.e. Log=TRUE) is used. Deviations from 1 may result, because the mean correction is applied to the components before inverting taking logs.
+Setting \code{s_window1}, \code{s_window2} or \code{s_window3} to \code{NULL} skips the
+respective step. Setting it to \code{"cv"} lets \code{\link[stlpro:stl]{stlpro::stl()}} choose the
+seasonal window by cross-validation. The window used is stored in
+\code{stl[[i]]$call$s_window_used} of the result.
 
-For long series, the ARIMA modelling and the outlier adjustment may take a long time. It may therefore be a good idea, to specify the ARIMA model used, e.g. model=c(3,1,0). If the series does not contain influential outliers, the outlier adjustment could be skipped by setting outlier=FALSE.
+Steps 3 and 4 use integer periods on an adjusted calendar on purpose,
+although \code{\link[stlpro:stl]{stlpro::stl()}} also supports non-integer periods such as 30.44
+or 365.25. Effects that are tied to a calendar date, such as payments on
+the first of the month or Christmas, are only captured precisely if the
+same date always takes the same position within the seasonal cycle.
+}
 
-See vignette for further examples.
+\subsection{Additive and multiplicative models}{
+
+With \code{multiplicative = TRUE}, the three STL steps use the multiplicative
+decomposition of \code{\link[stlpro:stl]{stlpro::stl()}}, and the RegARIMA model in step 2 is
+fitted to the logarithm of the series, so that calendar and outlier
+effects are multiplicative as well. All values of \code{series} must then be
+positive. Internally, the components are combined on the log scale.
+
+With \code{multiplicative = FALSE} (default), all components are additive.
+Series with absolute values above 1e5 are then divided by \code{scaler} before
+the adjustment and multiplied by it afterwards to avoid numerical problems
+in the RegARIMA estimation.
+}
+
+\subsection{Mean correction}{
+
+With \code{mean_correction = TRUE} (default), the seasonal components are
+centred so that their mean over all complete cycles is 0 (additive model)
+or their geometric mean is 1 (multiplicative model). The calendar
+component is centred over the complete years of the observation period,
+without the forecast.
+}
+
+\subsection{Missing values}{
+
+Leading missing values are removed. All other missing values, including
+days missing from the index of \code{series}, are imputed before the
+adjustment: \code{\link[stlpro:stl]{stlpro::stl()}} estimates the day-of-the-week pattern despite
+the gaps, and each gap is filled with that pattern plus a trend that is
+interpolated linearly across the gap (and held constant after the last
+observation). The imputed values are part of the \code{original} series in the
+result. Annual effects such as Christmas are not reflected in the imputed
+values, so long gaps around such dates are better imputed beforehand.
+}
+
+\subsection{Runtime}{
+
+For long series, the automatic ARIMA model selection, the selection of
+the number of trigonometric terms and the outlier detection can take a
+while. Specify \code{model} (e.g. \code{c(3, 1, 0)}) and \code{fourier_number} to speed
+things up, or set \code{outlier = FALSE} if the series has no influential
+outliers.
+}
+
+\subsection{Renamed arguments}{
+
+From dsa 2.0.0, the remaining arguments were renamed to snake case.
+The old names still work, but give a deprecation warning:\tabular{ll}{
+   Old name \tab New name \cr
+   \code{span.start} \tab \code{span_start} \cr
+   \code{Log} \tab \code{multiplicative} \cr
+   \code{include.constant} \tab \code{include_constant} \cr
+   \code{s.window1} to \code{s.window3} \tab \code{s_window1} to \code{s_window3} \cr
+   \code{t.window1} to \code{t.window3} \tab \code{t_window1} to \code{t_window3} \cr
+}
+
+}
 }
 \examples{
-x = daily_sim(n=4)$original # series with length 4 years
-res <- dsa(x, cval=7, model=c(3,1,0),fourier_number = 13)
+set.seed(5)
+x <- daily_sim(n = 4)$original
+
+res <- dsa(x, model = c(3, 1, 0), fourier_number = 13, progress_bar = FALSE)
+res
+head(get_sa(res))
+
+\donttest{
+# Multiplicative decomposition
+res_mult <- dsa(
+  x,
+  multiplicative = TRUE,
+  model = c(3, 1, 0),
+  fourier_number = 13,
+  progress_bar = FALSE
+)
+summary(res_mult$sfac_result)
+
+# Let stlpro choose the seasonal windows by cross-validation
+res_cv <- dsa(
+  x,
+  s_window1 = "cv",
+  s_window3 = "cv",
+  model = c(3, 1, 0),
+  fourier_number = 13,
+  progress_bar = FALSE
+)
+sapply(res_cv$stl, function(fit) fit$call$s_window_used)
+
+# Missing values are imputed before the adjustment
+x_gaps <- x
+x_gaps[c(100:102, 500:530)] <- NA
+res_gaps <- dsa(
+  x_gaps,
+  model = c(3, 1, 0),
+  fourier_number = 13,
+  progress_bar = FALSE
+)
+}
+
 }
 \references{
-Ollech, Daniel (2018). Seasonal adjustment of daily time series. Bundesbank Discussion Paper 41/2018.
+Cleveland, R. B., Cleveland, W. S., McRae, J. E. and Terpenning, I.
+(1990). STL: A seasonal-trend decomposition procedure based on loess.
+\emph{Journal of Official Statistics}, 6(1), 3--73.
 
-Ollech, Daniel (2021). Seasonal Adjustment of Daily Time Series. Journal of Time Series Econometrics (forthcoming).
+Ollech, D. (2018). Seasonal adjustment of daily time series. \emph{Deutsche
+Bundesbank Discussion Paper} 41/2018.
+
+Ollech, D. (2021). Seasonal adjustment of daily time series. \emph{Journal of
+Time Series Econometrics}, 13(2), 235--264. \doi{10.1515/jtse-2020-0028}
+}
+\seealso{
+\code{\link[=output]{output()}} for an HTML report of the results, \code{\link[=get_sa]{get_sa()}},
+\code{\link[=get_trend]{get_trend()}} and \code{\link[=get_original]{get_original()}} to extract series,
+\code{\link[stlpro:stl]{stlpro::stl()}} for the STL implementation, \code{\link[=daily_sim]{daily_sim()}} to simulate
+daily series.
 }
 \author{
 Daniel Ollech

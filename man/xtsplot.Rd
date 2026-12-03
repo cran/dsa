@@ -20,7 +20,7 @@ xtsplot(
   textsize_legend = NA,
   textsize_title = NA,
   linesize = 1.1,
-  WeekOfYear = F,
+  WeekOfYear = FALSE,
   date_breaks = NA,
   date_labels = NA,
   submain = NULL
@@ -69,7 +69,7 @@ xtsplot(
 Creates a plot using an xts series
 }
 \details{
-This function uses the ggplot2 package.
+This function uses the ggplot2 package. 
 The difference between type="bar" and type="bar2" is that the former produces barcharts with bars of the second series in front of the bars of the first series (and accordingly for more than two series), while "bar2" creates side-by-side barcharts.
 If a scale is supplied, the data will be divided by this number.
 }

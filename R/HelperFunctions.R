@@ -288,7 +288,13 @@
 
 .outlier <- function(series, model, cval=5, types=c("AO", "LS", "TC"), delta=0.7, maxit.oloop=1, maxit.iloop=2, holidays=NULL, number.fourier=13) {
   
-  o <- tsoutliers::tso(series, cval=cval,types=types, delta=delta, maxit.oloop=maxit.oloop, maxit.iloop=maxit.iloop,  tsmethod="arima", args.tsmethod=list(order=model$arma[c(1,6,2)], xreg=data.frame(stats::ts(forecast::fourier(series, number.fourier), frequency=stats::frequency(series), start=stats::start(series)), stats::ts(holidays, frequency=stats::frequency(series))), method="CSS"))
+  xreg <- data.frame(stats::ts(forecast::fourier(series, number.fourier), frequency=stats::frequency(series), start=stats::start(series)))
+  # Without holiday regressors, stats::ts(NULL) used to fail, so that outliers were silently not detected
+  if (!is.null(holidays)) {
+    xreg <- data.frame(xreg, stats::ts(holidays, frequency=stats::frequency(series)))
+  }
+
+  o <- tsoutliers::tso(series, cval=cval,types=types, delta=delta, maxit.oloop=maxit.oloop, maxit.iloop=maxit.iloop,  tsmethod="arima", args.tsmethod=list(order=model$arma[c(1,6,2)], xreg=xreg, method="CSS"))
   
   u <- o$outliers
   if (nrow(u) > 0) {
